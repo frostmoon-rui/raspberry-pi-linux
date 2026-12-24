@@ -1,0 +1,61 @@
+# Raspberry Pi Linux
+
+A deployment hub for a headless Raspberry Pi Compute Module 4 running 64-bit Linux. Maintained by [frostmoon-rui](https://github.com/frostmoon-rui).
+
+| Component | Role |
+| --- | --- |
+| [GMN Bot](projects/gmn_bot) | QQ assistant connected to a local NapCat OneBot WebSocket |
+| [CM4 Xiaomi Home and Google Home](projects/cm4-mihome-google-home) | Home Assistant Container, Xiaomi Home setup and Google Home bridge |
+| [Startup guard](ready.py) | Check the expected account and online status before starting GMN |
+| [Health check](health.sh) | Check the service, OneBot TCP connection and Home Assistant HTTP endpoint |
+
+The two Git submodules pin source versions independently. The services can share a host without sharing credentials. This setup grants no device-control permissions to the bot.
+
+## Get the pinned sources
+
+```sh
+git clone --recurse-submodules https://github.com/frostmoon-rui/raspberry-pi-linux.git
+cd raspberry-pi-linux
+git submodule status
+python3 -m unittest -q test_ready
+```
+
+For an existing checkout run `git submodule update --init --recursive`. Keep the checkout separate from the writable runtime. Do not place live settings or HA data in either submodule.
+
+## Fresh host
+
+Use Debian 13 ARM64 with Python 3.13, python3-venv, systemd, Docker, curl and iproute2. Follow the [CM4 guide](projects/cm4-mihome-google-home/README.md) for Home Assistant. Copy its Compose template outside the checkout before starting it. Leave an existing installation in place.
+
+Provide a trusted NapCat installation separately. Publish the WebSocket on host loopback only, at `127.0.0.1:3001`, using string messages. The sample expects a trusted single-user host. Complete the account login privately. Keep the QR, QQ state and WebUI off the public network. Ensure only one bot consumes the account. If needed, provision a separate loopback proxy before starting GMN.
+
+The following example assumes a **new** bot directory and an existing network connection to package repositories. Skip these steps on a running installation.
+
+```sh
+set -eu
+test ! -e /opt/homelab/gmn_bot
+id gmn >/dev/null 2>&1 || sudo useradd --system --home-dir /opt/homelab/gmn_bot --shell /usr/sbin/nologin gmn
+sudo install -d -m 700 -o gmn -g gmn /opt/homelab/gmn_bot
+git -C projects/gmn_bot archive --output="$PWD/bot-source.tar" HEAD
+sudo -u gmn tar -xf - -C /opt/homelab/gmn_bot < bot-source.tar
+rm bot-source.tar
+sudo python3 -m venv /opt/homelab/gmn-venv
+sudo /opt/homelab/gmn-venv/bin/pip install -r projects/gmn_bot/requirements.txt
+sudo install -m 600 -o gmn -g gmn projects/gmn_bot/local_settings.example.json /opt/homelab/gmn_bot/local_settings.json
+sudo install -Dm 644 ready.py /usr/local/lib/gmn/ready.py
+sudo install -m 644 systemd/gmn-bot.service /etc/systemd/system/gmn-bot.service
+sudo install -m 600 /dev/null /etc/gmn-bot.env
+```
+
+Edit the private settings following the [bot guide](projects/gmn_bot/README.md). Set the Gemini key, owner and group account. In `/etc/gmn-bot.env` set `BOT_ACCOUNT` to the bot account number, distinct from the owner. Configure `MODEL_PROXY` for your local endpoint if required. Never commit these values. Optional desktop capture, autonomous development and the food server are disabled in this template.
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now gmn-bot
+sh health.sh
+```
+
+The bounded guard runs only on service start. A missing login skips the bot. After QR confirmation run `sudo systemctl start gmn-bot`. Inspect logs locally with `sudo journalctl -u gmn-bot -n 40`. HTTP and TCP checks cannot verify a model reply. Confirm with a private message. On a 2 GB board check available memory, power and disk latency during startup.
+
+## Update or roll back
+
+Review changes in each upstream project first. Check out the approved commit in its submodule, run tests and commit the changed gitlink in this repository. To restore a known source pair, check out the corresponding hub commit and run `git submodule update --init --recursive`. Back up private state separately before changing a live deployment. Updating this repository does not deploy to a device.

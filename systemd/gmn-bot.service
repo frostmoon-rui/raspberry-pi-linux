@@ -1,0 +1,28 @@
+[Unit]
+Description=GMN Bot on Raspberry Pi
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+User=gmn
+WorkingDirectory=/opt/homelab/gmn_bot
+Environment=HOME=/opt/homelab/gmn_bot
+Environment=FOOD_MAP_ENABLED=0
+Environment=ENABLE_AUTO_EVOLUTION=false
+Environment=QQMUSIC_BROWSER_CAPTURE=false
+Environment=NAPCAT_PREFER_SECONDARY=false
+EnvironmentFile=/etc/gmn-bot.env
+ExecCondition=/opt/homelab/gmn-venv/bin/python /usr/local/lib/gmn/ready.py
+ExecStart=/opt/homelab/gmn-venv/bin/python -u gemini_bot.py
+TimeoutStartSec=240
+Restart=on-failure
+RestartSec=20
+UMask=0077
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/homelab/gmn_bot
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

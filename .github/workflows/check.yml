@@ -1,0 +1,18 @@
+name: Check deployment
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: |
+          python3 -m unittest -q test_ready
+          sh -n health.sh
+          test -f projects/gmn_bot/gemini_bot.py
+          cd projects/cm4-mihome-google-home
+          sha256sum -c SHA256SUMS.txt

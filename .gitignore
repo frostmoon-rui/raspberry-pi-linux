@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.env*
+*.local.*
+local_settings.json
+*.sqlite*
+*.db
+*.log
+*.pem
+*.key
+*.tar*
+*.zip
+config/
+secrets/
+.venv/

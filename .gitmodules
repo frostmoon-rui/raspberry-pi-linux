@@ -1,0 +1,6 @@
+[submodule "projects/cm4-mihome-google-home"]
+	path = projects/cm4-mihome-google-home
+	url = https://github.com/frostmoon-rui/cm4-mihome-google-home.git
+[submodule "projects/gmn_bot"]
+	path = projects/gmn_bot
+	url = https://github.com/frostmoon-rui/gmn_bot.git
