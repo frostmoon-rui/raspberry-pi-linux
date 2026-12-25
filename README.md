@@ -54,7 +54,7 @@ sudo systemctl enable --now gmn-bot
 sh health.sh
 ```
 
-The bounded guard runs only on service start. A missing login skips the bot. After QR confirmation run `sudo systemctl start gmn-bot`. Inspect logs locally with `sudo journalctl -u gmn-bot -n 40`. HTTP and TCP checks cannot verify a model reply. Confirm with a private message. On a 2 GB board check available memory, power and disk latency during startup.
+The service waits for a verified local account, including after a long network outage at boot. It replaces the waiting process with the bot once online. No timer or QQ restart is involved. An active service may still be waiting for login. Run the checker without `--launch` for a bounded check. Inspect logs locally with `sudo journalctl -u gmn-bot -n 40`. HTTP and TCP checks cannot verify a model reply. Confirm with a private message. On a 2 GB board check available memory, power and disk latency during startup.
 
 ## Update or roll back
 

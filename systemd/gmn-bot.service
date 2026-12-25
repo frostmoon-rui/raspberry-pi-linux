@@ -12,9 +12,7 @@ Environment=ENABLE_AUTO_EVOLUTION=false
 Environment=QQMUSIC_BROWSER_CAPTURE=false
 Environment=NAPCAT_PREFER_SECONDARY=false
 EnvironmentFile=/etc/gmn-bot.env
-ExecCondition=/opt/homelab/gmn-venv/bin/python /usr/local/lib/gmn/ready.py
-ExecStart=/opt/homelab/gmn-venv/bin/python -u gemini_bot.py
-TimeoutStartSec=240
+ExecStart=/opt/homelab/gmn-venv/bin/python /usr/local/lib/gmn/ready.py --launch
 Restart=on-failure
 RestartSec=20
 UMask=0077

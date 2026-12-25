@@ -18,3 +18,16 @@ class BootTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await verified(ws, expected), result)
             for call in ws.send.await_args_list:
                 self.assertIn(json.loads(call.args[0])['action'], ('get_login_info', 'get_status'))
+
+    async def test_late_login(self):
+        from unittest.mock import patch
+        import ready
+        with patch.dict('os.environ', BOT_ACCOUNT='1'), patch('ready.main', side_effect=[1, 1, 0]) as probe:
+            await ready.wait_for_login()
+            self.assertEqual(probe.await_count, 3)
+
+    async def test_missing_configuration(self):
+        from unittest.mock import patch
+        import ready
+        with patch.dict('os.environ', BOT_ACCOUNT=''), self.assertRaises(SystemExit):
+            await ready.wait_for_login()

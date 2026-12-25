@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import sys
 
 
 async def verified(ws, expected):
@@ -26,7 +27,7 @@ async def verified(ws, expected):
 async def main():
     import websockets
     expected = os.environ.get('BOT_ACCOUNT', '')
-    if not expected:
+    if not expected.isascii() or not expected.isdecimal() or int(expected) <= 0:
         return 1
     for _ in range(12):
         try:
@@ -40,5 +41,17 @@ async def main():
     return 1
 
 
+async def wait_for_login():
+    expected = os.environ.get('BOT_ACCOUNT', '')
+    if not expected.isascii() or not expected.isdecimal() or int(expected) <= 0:
+        raise SystemExit("Set a numeric BOT_ACCOUNT before starting")
+    while await main():
+        print("Waiting for local OneBot login", flush=True)
+
+
 if __name__ == '__main__':
-    raise SystemExit(asyncio.run(main()))
+    if sys.argv[1:] == ['--launch']:
+        asyncio.run(wait_for_login())
+        os.execv(sys.executable, [sys.executable, '-u', 'gemini_bot.py'])
+    else:
+        raise SystemExit(asyncio.run(main()))
