@@ -1,0 +1,14 @@
+[Unit]
+Description=Recover the GMN QQ session once after Wi-Fi reconnects
+After=docker.service NetworkManager.service
+ConditionPathExists=/run/gmn-link/down
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/gmn-link.conf
+ExecStart=/usr/bin/python3 -I /usr/local/lib/gmn/recover.py
+TimeoutStartSec=420
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/gmn-link

@@ -11,7 +11,8 @@ jobs:
           submodules: true
           persist-credentials: false
       - run: |
-          python3 -m unittest -q test_ready
+          python3 -m unittest -q test_ready test_recover
+          sh -n 90-gmn-link
           sh -n health.sh
           test -f projects/gmn_bot/gemini_bot.py
           cd projects/cm4-mihome-google-home
