@@ -5,7 +5,10 @@ dir=/run/gmn-link
 case "$2" in
     down)
         install -d -m 0700 "$dir"
-        date +%s > "$dir/down"
+        # Keep the first loss across failed associations and hotspot handoffs.
+        if [ ! -s "$dir/down" ]; then
+            date +%s > "$dir/down"
+        fi
         ;;
     up)
         if [ -f "$dir/down" ]; then

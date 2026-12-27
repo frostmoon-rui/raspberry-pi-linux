@@ -29,9 +29,23 @@ class LinkTests(unittest.TestCase):
             r.recover(20)
             self.assertEqual(calls.count('restart'), 1)
             check.return_value = True
+            (Path(d)/"down").write_text("20")
             r.recover(40)
+            self.assertFalse((Path(d)/"down").exists())
             self.assertFalse((Path(d)/'attempted').exists())
             self.assertEqual(calls.count('restart'), 1)
+
+    def test_long_incident_and_logout_veto(self):
+        lines = LOST + '\n' + 'noise\n' * 700 + QR
+        with patch.object(r, 'cmd') as command, patch.object(r.time, 'time', return_value=8000):
+            command.return_value = SimpleNamespace(returncode=0, stdout=lines)
+            self.assertTrue(r.logout_evidence(100))
+            self.assertIn('90', command.call_args.args)
+            self.assertNotIn('--tail', str(command.call_args))
+            command.return_value.stdout += '\n12-26 06:00:00 主动退出'
+            self.assertFalse(r.logout_evidence(100))
+            command.return_value = SimpleNamespace(returncode=1, stdout=lines)
+            self.assertFalse(r.logout_evidence(100))
 
     def test_recovers(self):
         with tempfile.TemporaryDirectory() as d, patch.object(r,'STATE',Path(d)), \

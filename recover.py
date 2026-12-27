@@ -42,6 +42,20 @@ def connected():
     return cmd('/usr/bin/nmcli', '-g', 'GENERAL.STATE', 'device', 'show', 'wlan0').stdout.startswith('100')
 
 
+def logout_evidence(since):
+    # Repeated QR refreshes can bury the logout beyond the last 500 lines.
+    start = max(since - 10, int(time.time()) - 86400)
+    result = cmd('/bin/bash', '-o', 'pipefail', '-c',
+                 '/usr/bin/docker logs --since "$1" "$2" 2>&1 | /usr/bin/grep -E "Login|3001|二维码|登录|下线|退出"',
+                 'gmn-log-filter', str(start), CONTAINER)
+    return result.returncode == 0 and login_state(result.stdout)
+
+
+def clear_incident():
+    (STATE / 'attempted').unlink(missing_ok=True)
+    (STATE / 'down').unlink(missing_ok=True)
+
+
 def recover(since):
     attempted = STATE / 'attempted'
     for delay in (12, 25, 45, 45):
@@ -49,12 +63,11 @@ def recover(since):
         if not connected():
             return 'link changed'
         if online():
-            attempted.unlink(missing_ok=True)
+            clear_incident()
             return 'account online, no action'
         if attempted.exists():
             return 'previous recovery unconfirmed, manual check required'
-        logs = cmd('/usr/bin/docker', 'logs', '--tail', '500', '--since', str(since - 10), CONTAINER)
-        if logs.returncode or not login_state(logs.stdout):
+        if not logout_evidence(since):
             continue
         running = cmd('/usr/bin/docker', 'inspect', '-f', '{{.State.Running}}', CONTAINER)
         if running.stdout.strip() != 'true' or not connected() or online():
@@ -66,7 +79,7 @@ def recover(since):
         for wait in (10, 15, 30, 45):
             time.sleep(wait)
             if online():
-                attempted.unlink(missing_ok=True)
+                clear_incident()
                 return 'verified account online after recovery'
         return 'not verified, manual check required'
     return 'no confirmed network logout, skipped'
