@@ -65,3 +65,18 @@ Review changes in each upstream project first. Check out the approved commit in 
 For a NetworkManager host with wlan0 and a dedicated gmn-napcat container, install 90-gmn-link under /etc/NetworkManager/dispatcher.d with mode 0755, recover.py under /usr/local/lib/gmn and the service under /etc/systemd/system. All three must be root-owned. Set GMN_USER in /etc/gmn-link.conf to the unprivileged bot service account. The local check_account.py must verify both the expected account and its online status, exiting zero only on success. Reload systemd. No timer is required.
 
 A Wi-Fi down/up transition starts a bounded check. Only a matching network logout followed by QR fallback on a running container qualifies for one restart. An unconfirmed attempt blocks further retries until an online check clears the latch. Inspect journalctl -u gmn-link-recover if phone verification is required. This is specific to the observed NapCat log format. Keep the account probe and identifier private.
+
+### Optional shared media directory check
+
+If NapCat resets ownership of an existing bind mount at startup, install
+`media_permissions.py` under a root-owned directory. Run this after NapCat starts
+and before the bot starts, substituting the service account and absolute host path.
+
+```sh
+sudo /usr/bin/python3 -I /usr/local/lib/gmn/media_permissions.py gmn /opt/homelab/gmn-napcat/config/gmn-media
+```
+
+The check only adjusts the mount directory and its existing `voice` and `tmp`
+subdirectories. It refuses symlinks, preserves all files and does not grant
+the bot access to the parent configuration directory. NapCat must run as
+root or share the bot UID to read these private directories.
