@@ -10,3 +10,6 @@ else
     echo 'Missing local OneBot connection' >&2
     exit 1
 fi
+if [ -x /opt/homelab/gmn-venv/bin/python ] && [ -f /usr/local/lib/gmn/check_autonomy.py ]; then
+    /opt/homelab/gmn-venv/bin/python /usr/local/lib/gmn/check_autonomy.py /opt/homelab/gmn_bot
+fi

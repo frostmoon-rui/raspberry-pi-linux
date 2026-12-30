@@ -63,6 +63,8 @@ The service waits for a verified local account, including after a long network o
 
 Review changes in each upstream project first. Check out the approved commit in its submodule, run tests and commit the changed gitlink in this repository. To restore a known source pair, check out the corresponding hub commit and run `git submodule update --init --recursive`. Back up private state separately before changing a live deployment. Updating this repository does not deploy to a device.
 
+For v0.4.0 autonomy deployments on CM4 (2 GB RAM), keep `ENABLE_AUTO_EVOLUTION=false` in `systemd/gmn-bot.service` so heavy Antigravity development runs only on Windows workers while the Pi publishes strictly audited anonymous wishes via `GMN_QUEUE_SSH`. The SQLite schema retains `PRAGMA user_version=3` with additive tables/columns, enabling lossless upgrades and clean rollback. Run `python3 check_autonomy.py /opt/homelab/gmn_bot` (read-only, zero network calls) to verify schema compatibility and WAL health.
+
 ## Optional Wi-Fi recovery
 
 For a NetworkManager host with wlan0 and a dedicated gmn-napcat container, install 90-gmn-link under /etc/NetworkManager/dispatcher.d with mode 0755, recover.py under /usr/local/lib/gmn and the service under /etc/systemd/system. All three must be root-owned. Set GMN_USER in /etc/gmn-link.conf to the unprivileged bot service account. The local check_account.py must verify both the expected account and its online status, exiting zero only on success. Reload systemd. No timer is required.
