@@ -7,7 +7,7 @@ A deployment hub for a headless Raspberry Pi Compute Module 4 running 64-bit Lin
 | [GMN Bot](projects/gmn_bot) | QQ assistant connected to a local NapCat OneBot WebSocket |
 | [CM4 Xiaomi Home and Google Home](projects/cm4-mihome-google-home) | Home Assistant Container, Xiaomi Home setup and Google Home bridge |
 | [Pi XiaoAi Gemini Bridge](https://github.com/frostmoon-rui/pi-xiaoai-gemini) | Companion `xiaogpt` fast-interrupt wrapper connecting XiaoAi Pro (LX06) to Gemini |
-| [Pi GMN Panel](https://github.com/frostmoon-rui/pi-gmn-panel) | Standalone `aiohttp` read-only operations dashboard and headless QQ Music QR sign-in service |
+| [Pi GMN Panel](https://github.com/frostmoon-rui/pi-gmn-panel) | Standalone `aiohttp` operations dashboard, headless QQ Music QR sign-in, and Access-gated Home Assistant & authorized audio controls |
 | [GMN Bot Apps](https://github.com/frostmoon-rui/gmn_bot_apps) | Origin-pinned Web, six-target Electron desktop, and Android client shells for Pi GMN Panel |
 | [Startup guard](ready.py) | Check the expected account and online status before starting GMN |
 | [Health check](health.sh) | Check the service, OneBot TCP connection and Home Assistant HTTP endpoint |
