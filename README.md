@@ -7,7 +7,7 @@ A deployment hub for a headless Raspberry Pi Compute Module 4 running 64-bit Lin
 | [GMN Bot](projects/gmn_bot) | QQ assistant connected to a local NapCat OneBot WebSocket |
 | [CM4 Xiaomi Home and Google Home](projects/cm4-mihome-google-home) | Home Assistant Container, Xiaomi Home setup and Google Home bridge |
 | [Pi XiaoAi Gemini Bridge](https://github.com/frostmoon-rui/pi-xiaoai-gemini) | Companion `xiaogpt` fast-interrupt wrapper connecting XiaoAi Pro (LX06) to Gemini |
-| [Pi GMN Panel](https://github.com/frostmoon-rui/pi-gmn-panel) | Standalone `aiohttp` operations dashboard, headless QQ Music QR sign-in, and Access-gated Home Assistant & authorized audio controls |
+| [Pi GMN Panel](https://github.com/frostmoon-rui/pi-gmn-panel) | Standalone `aiohttp` operations dashboard, headless QQ Music QR sign-in, and Access-gated Home Assistant and authorized audio controls. Writes require `GMN_PANEL_CONTROLS=1` after loopback and Access verification |
 | [GMN Bot Apps](https://github.com/frostmoon-rui/gmn_bot_apps) | Origin-pinned Web, six-target Electron desktop, and Android client shells for Pi GMN Panel |
 | [Startup guard](ready.py) | Check the expected account and online status before starting GMN |
 | [Health check](health.sh) | Check the service, OneBot TCP connection and Home Assistant HTTP endpoint |
@@ -27,7 +27,7 @@ For an existing checkout run `git submodule update --init --recursive`. Keep the
 
 ## Fresh host
 
-Use Debian 13 ARM64 with Python 3.13, python3-venv, systemd, Docker, curl and iproute2. Follow the [CM4 guide](projects/cm4-mihome-google-home/README.md) for Home Assistant. Copy its Compose template outside the checkout before starting it. Leave an existing installation in place.
+Use Debian 13 ARM64 with Python 3.13, python3-venv, systemd, Docker, curl and iproute2. Follow the [CM4 guide](https://github.com/frostmoon-rui/cm4-mihome-google-home#readme) for Home Assistant. Copy its Compose template outside the checkout before starting it. Leave an existing installation in place.
 
 Provide a trusted NapCat installation separately. Publish the WebSocket on host loopback only, at `127.0.0.1:3001`, using string messages. The sample expects a trusted single-user host. Complete the account login privately. Keep the QR, QQ state and WebUI off the public network. Ensure only one bot consumes the account. If needed, provision a separate loopback proxy before starting GMN.
 
@@ -49,7 +49,7 @@ sudo install -m 644 systemd/gmn-bot.service /etc/systemd/system/gmn-bot.service
 sudo install -m 600 /dev/null /etc/gmn-bot.env
 ```
 
-Edit the private settings following the [bot guide](projects/gmn_bot/README.md). Set the Gemini key, owner and group account. In `/etc/gmn-bot.env` set `BOT_ACCOUNT` to the bot account number, distinct from the owner. Configure `MODEL_PROXY` for your local endpoint if required. Never commit these values. Optional desktop capture, autonomous development and the food server are disabled in this template.
+Edit the private settings following the [bot guide](https://github.com/frostmoon-rui/gmn_bot#readme). Set the Gemini key, owner and group account. In `/etc/gmn-bot.env` set `BOT_ACCOUNT` to the bot account number, distinct from the owner. Configure `MODEL_PROXY` for your local endpoint if required. Never commit these values. Optional desktop capture, autonomous development and the food server are disabled in this template.
 
 ```sh
 sudo systemctl daemon-reload
