@@ -1,0 +1,13 @@
+[Unit]
+Description=Bounded NapCat QQ worker watchdog (missing -q recovery)
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/gmn-link.conf
+ExecStart=/usr/bin/python3 -I /usr/local/lib/gmn/napcat_watchdog.py
+TimeoutStartSec=180
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/gmn-link

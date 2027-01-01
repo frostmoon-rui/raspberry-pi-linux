@@ -13,11 +13,17 @@ DEPLOY_ARTIFACTS = [
     "check_autonomy.py",
     "ready.py",
     "recover.py",
+    "napcat_watchdog.py",
     "media_permissions.py",
     "health.sh",
     "90-gmn-link",
 ]
-SYSTEMD_UNITS = ["systemd/gmn-bot.service", "systemd/gmn-link-recover.service"]
+SYSTEMD_UNITS = [
+    "systemd/gmn-bot.service",
+    "systemd/gmn-link-recover.service",
+    "systemd/gmn-napcat-watchdog.service",
+]
+SYSTEMD_TIMERS = ["systemd/gmn-napcat-watchdog.timer"]
 SUBMODULES = {
     "projects/gmn_bot": "https://github.com/frostmoon-rui/gmn_bot.git",
     "projects/cm4-mihome-google-home": "https://github.com/frostmoon-rui/cm4-mihome-google-home.git",
@@ -82,6 +88,15 @@ class SystemdHardeningTests(unittest.TestCase):
         self.assertIn("TimeoutStartSec=420", text)
         self.assertIn("ReadWritePaths=/run/gmn-link", text)
 
+    def test_napcat_watchdog_service_and_timer_are_bounded(self):
+        svc = (ROOT / "systemd/gmn-napcat-watchdog.service").read_text(encoding="utf-8")
+        self.assertIn("Type=oneshot", svc)
+        self.assertIn("TimeoutStartSec=180", svc)
+        self.assertIn("ReadWritePaths=/run/gmn-link", svc)
+        tmr = (ROOT / "systemd/gmn-napcat-watchdog.timer").read_text(encoding="utf-8")
+        self.assertIn("OnUnitActiveSec=5min", tmr)
+        self.assertIn("Persistent=false", tmr)
+
     def test_service_accounts_never_equal_the_owner(self):
         for rel in SYSTEMD_UNITS:
             for lineno, line in enumerate((ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
@@ -97,7 +112,7 @@ class SystemdHardeningTests(unittest.TestCase):
 
 
 class PrivacyHygieneTests(unittest.TestCase):
-    SCAN = [*DEPLOY_ARTIFACTS, *SYSTEMD_UNITS, "README.md", ".gitmodules"]
+    SCAN = [*DEPLOY_ARTIFACTS, *SYSTEMD_UNITS, *SYSTEMD_TIMERS, "README.md", ".gitmodules"]
 
     def test_own_files_contain_no_private_literals(self):
         for rel in self.SCAN:

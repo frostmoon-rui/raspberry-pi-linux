@@ -10,6 +10,7 @@ A deployment hub for a headless Raspberry Pi Compute Module 4 running 64-bit Lin
 | [Pi GMN Panel](https://github.com/frostmoon-rui/pi-gmn-panel) | Standalone `aiohttp` operations dashboard, headless QQ Music QR sign-in, and Access-gated Home Assistant and authorized audio controls. Writes require `GMN_PANEL_CONTROLS=1` after loopback and Access verification |
 | [GMN Bot Apps](https://github.com/frostmoon-rui/gmn_bot_apps) | Origin-pinned Web, six-target Electron desktop, and Android client shells for Pi GMN Panel |
 | [Startup guard](ready.py) | Check the expected account and online status before starting GMN |
+| [NapCat watchdog](napcat_watchdog.py) | Bounded recovery when NapCat's internal worker restart drops `-q` quick-login |
 | [Health check](health.sh) | Check the service, OneBot TCP connection and Home Assistant HTTP endpoint |
 
 The two Git submodules pin source versions independently. The services can share a host without sharing credentials. This setup grants no device-control permissions to the bot.
@@ -70,6 +71,10 @@ For v0.4.0 autonomy deployments on CM4 (2 GB RAM), keep `ENABLE_AUTO_EVOLUTION=f
 For a NetworkManager host with wlan0 and a dedicated gmn-napcat container, install 90-gmn-link under /etc/NetworkManager/dispatcher.d with mode 0755, recover.py under /usr/local/lib/gmn and the service under /etc/systemd/system. All three must be root-owned. Set GMN_USER in /etc/gmn-link.conf to the unprivileged bot service account. The local check_account.py must verify both the expected account and its online status, exiting zero only on success. Reload systemd. No timer is required.
 
 A Wi-Fi down/up transition starts a bounded check. Only a matching network logout followed by QR fallback on a running container qualifies for one restart. An unconfirmed attempt blocks further retries until an online check clears the latch. Inspect journalctl -u gmn-link-recover if phone verification is required. This is specific to the observed NapCat log format. Keep the account probe and identifier private.
+
+## Optional NapCat worker watchdog
+
+When an upstream network blip marks QQ offline while `wlan0` stays connected, NetworkManager never fires `90-gmn-link`, and NapCat's internal worker restart can drop its `-q` quick-login flag and stall indefinitely on a QR prompt. Install `napcat_watchdog.py` under `/usr/local/lib/gmn/` and pair `systemd/gmn-napcat-watchdog.service` with `systemd/gmn-napcat-watchdog.timer` (5-minute interval, 1-hour restart cooldown, at most one unconfirmed retry until an online check clears the latch, and automatic lockout on risk-control or phone-verification markers). On hosts running `pi-gmn-panel`, the panel also ships the same bounded watchdog in-process (`GMN_NAPCAT_WATCHDOG=1`) alongside authenticated QR sign-in.
 
 ### Optional shared media directory check
 

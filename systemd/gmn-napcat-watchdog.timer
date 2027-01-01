@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically check NapCat for missing -q worker login stalls
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+RandomizedDelaySec=20s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
