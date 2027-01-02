@@ -16,6 +16,7 @@ DEPLOY_ARTIFACTS = [
     "napcat_watchdog.py",
     "media_permissions.py",
     "health.sh",
+    "systemd/cloudflared-http2.conf",
     "90-gmn-link",
 ]
 SYSTEMD_UNITS = [
@@ -68,6 +69,34 @@ class ModuleWiringTests(unittest.TestCase):
 
 
 class SystemdHardeningTests(unittest.TestCase):
+    def test_http2_drop_in(self):
+        self.assertEqual((ROOT / "systemd/cloudflared-http2.conf").read_bytes(),
+                         b'[Service]\nEnvironment="TUNNEL_TRANSPORT_PROTOCOL=http2"\n')
+
+    @unittest.skipUnless(shutil.which("sh"), "sh unavailable")
+    def test_optional_health_checks(self):
+        subprocess.run([shutil.which("sh"), "-n", "health.sh"], cwd=ROOT, check=True)
+        mocks = """
+systemctl() {
+    case "$*" in
+        *gmn-bot.service) return 0 ;;
+        *is-active*xiaoai*) [ "$mode" != broken ] ;;
+        *) [ "$mode" != missing ] ;;
+    esac
+}
+curl() { case "$*" in *8790*) echo panel-probe ;; esac; }
+ss() { echo 127.0.0.1:3001; }
+journalctl() { echo 'hidden QUIC timeout'; }
+"""
+        script = (ROOT / "health.sh").read_text().replace("/opt/homelab/", "/nonexistent/")
+        for mode in ("missing", "active", "broken"):
+            run = subprocess.run([shutil.which("sh")], input=mocks + "mode=" + mode + "\n" + script,
+                                 text=True, capture_output=True)
+            self.assertEqual(run.returncode, int(mode == "broken"), run.stderr)
+            self.assertEqual("panel-probe" in run.stdout, mode != "missing")
+            self.assertEqual("http2" in run.stderr, mode == "active")
+            self.assertNotIn("hidden", run.stderr + run.stdout)
+
     def test_both_units_sandbox_privileges(self):
         for rel in SYSTEMD_UNITS:
             text = (ROOT / rel).read_text(encoding="utf-8")

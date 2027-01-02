@@ -90,3 +90,37 @@ The check only adjusts the mount directory and its existing `voice` and `tmp`
 subdirectories. It refuses symlinks, preserves all files and does not grant
 the bot access to the parent configuration directory. NapCat must run as
 root or share the bot UID to read these private directories.
+
+## Local diagnostics
+
+Run `check_autonomy.py --warn-wal-mb 64` with an optional runtime directory.
+The read-only report includes row counts for `social_reviews` and
+`social_memories_v3`, plus `wal_bytes` (zero if absent). The optional threshold
+uses MiB. Exceeding it adds a warning without changing the exit status.
+`telemetry_details[metric][detail]` sums positive counters over the latest seven
+recorded dates, or all rows in undated stores. Missing detail columns yield an
+empty object. Only known anonymous codes matching the ASCII label format are
+exported. Review new diagnostic codes before extending the allowlists.
+
+`health.sh` also checks an active panel and an enabled voice bridge.
+Recent QUIC timeouts produce an advisory only.
+
+## Optional HTTP/2 tunnel transport
+
+If the tunnel repeatedly times out on UDP, install the drop-in from this
+checkout. Restarting interrupts tunnel connections. Keep a local console
+available and check that the destination is unused before installing.
+
+~~~sh
+sudo install -D -m 0644 systemd/cloudflared-http2.conf /etc/systemd/system/cloudflared.service.d/70-http2.conf
+sudo systemctl daemon-reload
+sudo systemctl restart cloudflared.service
+~~~
+
+To roll back, remove only this drop-in and reload the service.
+
+~~~sh
+sudo rm /etc/systemd/system/cloudflared.service.d/70-http2.conf
+sudo systemctl daemon-reload
+sudo systemctl restart cloudflared.service
+~~~
