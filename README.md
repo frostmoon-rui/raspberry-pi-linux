@@ -102,8 +102,11 @@ recorded dates, or all rows in undated stores. Missing detail columns yield an
 empty object. Only known anonymous codes matching the ASCII label format are
 exported. Review new diagnostic codes before extending the allowlists.
 
-`health.sh` also checks an active panel and an enabled voice bridge.
-Recent QUIC timeouts produce an advisory only.
+`health.sh` also checks an active panel, an enabled voice bridge (printing an
+anonymous advisory if recent logs show `[voice]` `login_refresh_failed` or
+repeated cooldowns), and—when Docker and a running `homeassistant` container are
+present—whether the container `/etc/resolv.conf` nameservers match the host
+without printing IP addresses. Recent QUIC timeouts produce an advisory only.
 
 ## Optional HTTP/2 tunnel transport
 

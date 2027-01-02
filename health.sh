@@ -24,6 +24,23 @@ if systemctl is-enabled --quiet xiaoai-gemini.service 2>/dev/null; then
         exit 1
     }
     echo 'Voice bridge active'
+    if journalctl -u xiaoai-gemini.service --since '1 hour ago' -n 250 --no-pager -o cat 2>/dev/null |
+        awk '/^\[voice\] stage=.* reason=login_refresh_failed / { fail=1 } /^\[voice\] stage=.* cooldown=[1-9][0-9]*$/ { cd++ } END { exit !(fail || cd >= 2) }'; then
+        echo 'Recent voice bridge refresh failure or repeated cooldown detected.' >&2
+    fi
+fi
+if command -v docker >/dev/null 2>&1 &&
+    [ "$(docker inspect -f '{{.State.Running}}' homeassistant 2>/dev/null || true)" = 'true' ] &&
+    [ -r /etc/resolv.conf ]; then
+    host_dns="$(awk '$1 == "nameserver" && NF >= 2 { print $2 }' /etc/resolv.conf 2>/dev/null | sort -u)"
+    ha_dns="$(docker exec homeassistant cat /etc/resolv.conf 2>/dev/null | awk '$1 == "nameserver" && NF >= 2 { print $2 }' | sort -u)"
+    if [ -n "$host_dns" ] && [ -n "$ha_dns" ]; then
+        if [ "$host_dns" = "$ha_dns" ]; then
+            echo 'Home Assistant DNS matches host'
+        else
+            echo 'Home Assistant DNS differs from host resolv.conf.' >&2
+        fi
+    fi
 fi
 if systemctl is-active --quiet cloudflared.service 2>/dev/null; then
     echo 'Cloudflare tunnel active'

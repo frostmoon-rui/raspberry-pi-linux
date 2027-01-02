@@ -86,16 +86,72 @@ systemctl() {
 }
 curl() { case "$*" in *8790*) echo panel-probe ;; esac; }
 ss() { echo 127.0.0.1:3001; }
-journalctl() { echo 'hidden QUIC timeout'; }
+journalctl() {
+    case "$*" in
+        *xiaoai-gemini.service*)
+            if [ "$voice_mode" = fail ]; then
+                echo '[voice] stage=cloud reason=login_refresh_failed cooldown=0'
+            elif [ "$voice_mode" = cooldown ]; then
+                echo '[voice] stage=model reason=timeout cooldown=15'
+                echo '[voice] stage=model reason=timeout cooldown=30'
+            fi
+            ;;
+        *) echo 'hidden QUIC timeout' ;;
+    esac
+}
+docker() {
+    case "$1" in
+        inspect) [ "$ha_dns_mode" != off ] && echo true || echo false ;;
+        exec)
+            if [ "$ha_dns_mode" = drift ]; then
+                echo 'nameserver 198.51.100.9'
+            else
+                echo 'nameserver 192.0.2.1'
+            fi
+            ;;
+    esac
+}
 """
-        script = (ROOT / "health.sh").read_text().replace("/opt/homelab/", "/nonexistent/")
-        for mode in ("missing", "active", "broken"):
-            run = subprocess.run([shutil.which("sh")], input=mocks + "mode=" + mode + "\n" + script,
-                                 text=True, capture_output=True)
-            self.assertEqual(run.returncode, int(mode == "broken"), run.stderr)
-            self.assertEqual("panel-probe" in run.stdout, mode != "missing")
-            self.assertEqual("http2" in run.stderr, mode == "active")
-            self.assertNotIn("hidden", run.stderr + run.stdout)
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as tf:
+            tf.write("nameserver 192.0.2.1\n")
+            fake_resolv = tf.name
+        try:
+            script = (
+                (ROOT / "health.sh")
+                .read_text(encoding="utf-8")
+                .replace("/opt/homelab/", "/nonexistent/")
+                .replace("/etc/resolv.conf", fake_resolv.replace("\\", "/"))
+            )
+            for mode in ("missing", "active", "broken"):
+                run = subprocess.run(
+                    [shutil.which("sh")],
+                    input=mocks + f"mode={mode}\nvoice_mode=ok\nha_dns_mode=match\n" + script,
+                    text=True, capture_output=True,
+                )
+                self.assertEqual(run.returncode, int(mode == "broken"), run.stderr)
+                self.assertEqual("panel-probe" in run.stdout, mode != "missing")
+                self.assertEqual("http2" in run.stderr, mode == "active")
+                self.assertNotIn("hidden", run.stderr + run.stdout)
+                self.assertNotIn("192.0.2.1", run.stderr + run.stdout)
+                if mode != "broken":
+                    self.assertIn("Home Assistant DNS matches host", run.stdout)
+                    self.assertNotIn("voice bridge refresh failure", run.stderr)
+
+            # Voice refresh failure & repeated cooldown advisories are non-fatal and anonymous
+            for vmode in ("fail", "cooldown"):
+                run = subprocess.run(
+                    [shutil.which("sh")],
+                    input=mocks + f"mode=active\nvoice_mode={vmode}\nha_dns_mode=drift\n" + script,
+                    text=True, capture_output=True,
+                )
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn("Recent voice bridge refresh failure or repeated cooldown detected.", run.stderr)
+                self.assertIn("Home Assistant DNS differs from host resolv.conf.", run.stderr)
+                self.assertNotIn("192.0.2.1", run.stderr + run.stdout)
+                self.assertNotIn("198.51.100.9", run.stderr + run.stdout)
+        finally:
+            Path(fake_resolv).unlink(missing_ok=True)
 
     def test_both_units_sandbox_privileges(self):
         for rel in SYSTEMD_UNITS:
