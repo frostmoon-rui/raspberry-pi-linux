@@ -195,6 +195,55 @@ docker() {
         text = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("127.0.0.1:3001", text)
 
+    def test_check_autonomy_paid_billing_cycle_summary_and_fallbacks(self):
+        import json
+        import sqlite3
+        import tempfile
+        import check_autonomy
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # Missing DB degrades gracefully without errors
+            missing = check_autonomy.inspect_paid_billing_cycle(root, today_iso="2027-01-02")
+            self.assertFalse(missing["available"])
+            self.assertEqual(missing["billing_day"], 13)
+            self.assertEqual(missing["cycle_start"], "2026-12-13")
+            self.assertEqual(missing["cycle_end"], "2027-01-13")
+            self.assertEqual(missing["today_points"], 0.0)
+            self.assertEqual(missing["cycle_points"], 0.0)
+
+            # Seed paid_gemini_usage.sqlite3 spanning year boundary (2026-12-13..2027-01-02)
+            db_path = root / "paid_gemini_usage.sqlite3"
+            con = sqlite3.connect(db_path)
+            con.execute("CREATE TABLE daily_calls(day TEXT PRIMARY KEY, calls REAL)")
+            con.executemany(
+                "INSERT INTO daily_calls(day, calls) VALUES (?, ?)",
+                [
+                    ("2026-12-12", 50.0),         # prior cycle -> excluded
+                    ("2026-12-13", 12.5),         # cycle start -> included
+                    ("2026-12-31", 20.0),         # year end -> included
+                    ("2027-01-02", 7.25),         # today -> included
+                    ("2027-01-02/vision", 99.0),  # suffixed key -> excluded
+                    ("2027-01-13", 10.0),         # next cycle -> excluded
+                ],
+            )
+            con.commit()
+            con.close()
+
+            # Invalid GEMINI_PAID_BILLING_DAY values fall back cleanly to 13
+            for bad in (0, 29, True, "bad", -5):
+                (root / "local_settings.json").write_text(
+                    json.dumps({"GEMINI_PAID_BILLING_DAY": bad}),
+                    encoding="utf-8",
+                )
+                res = check_autonomy.inspect_paid_billing_cycle(root, today_iso="2027-01-02")
+                self.assertTrue(res["available"])
+                self.assertEqual(res["billing_day"], 13)
+                self.assertEqual(res["cycle_start"], "2026-12-13")
+                self.assertEqual(res["cycle_end"], "2027-01-13")
+                self.assertEqual(res["today_points"], 7.25)
+                self.assertEqual(res["cycle_points"], 39.75)
+
 
 class PrivacyHygieneTests(unittest.TestCase):
     SCAN = [*DEPLOY_ARTIFACTS, *SYSTEMD_UNITS, *SYSTEMD_TIMERS, "README.md", ".gitmodules"]

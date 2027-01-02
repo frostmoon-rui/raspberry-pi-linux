@@ -4,12 +4,16 @@ Prints only anonymous schema/version/counter diagnostics — never chat text, to
 """
 import argparse
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 import importlib.metadata
 import json
 import math
 from pathlib import Path
 import re
 import sqlite3
+
+BEIJING = timezone(timedelta(hours=8))
+DEFAULT_BILLING_DAY = 13
 
 
 _LABEL = re.compile(r"[A-Za-z0-9_:-]{1,48}")
@@ -52,7 +56,80 @@ def _details(db):
     return result
 
 
-def inspect_autonomy_runtime(runtime_dir: Path | str) -> dict:
+def _parse_billing_day(raw, default: int = DEFAULT_BILLING_DAY) -> int:
+    if isinstance(raw, bool) or raw is None:
+        return default
+    try:
+        day = int(raw)
+    except (TypeError, ValueError):
+        return default
+    return day if 1 <= day <= 28 else default
+
+
+def billing_cycle_bounds(day_iso: str, billing_day: int = DEFAULT_BILLING_DAY) -> tuple[str, str]:
+    bday = _parse_billing_day(billing_day, DEFAULT_BILLING_DAY)
+    year, month, day = (int(part) for part in day_iso.split("-"))
+    if day >= bday:
+        start_y, start_m = year, month
+        end_y, end_m = (year + 1, 1) if month == 12 else (year, month + 1)
+    else:
+        end_y, end_m = year, month
+        start_y, start_m = (year - 1, 12) if month == 1 else (year, month - 1)
+    return f"{start_y:04d}-{start_m:02d}-{bday:02d}", f"{end_y:04d}-{end_m:02d}-{bday:02d}"
+
+
+def inspect_paid_billing_cycle(
+    runtime_dir: Path | str,
+    paid_db_path: Path | str | None = None,
+    *,
+    today_iso: str | None = None,
+) -> dict:
+    root = Path(runtime_dir)
+    today = today_iso or datetime.now(BEIJING).strftime("%Y-%m-%d")
+    billing_day = DEFAULT_BILLING_DAY
+    settings_path = root / "local_settings.json"
+    if settings_path.is_file():
+        try:
+            raw_settings = json.loads(settings_path.read_text(encoding="utf-8-sig"))
+            if isinstance(raw_settings, dict):
+                billing_day = _parse_billing_day(raw_settings.get("GEMINI_PAID_BILLING_DAY"), DEFAULT_BILLING_DAY)
+        except (OSError, ValueError):
+            pass
+    cycle_start, cycle_end = billing_cycle_bounds(today, billing_day)
+    summary = {
+        "available": False,
+        "billing_day": billing_day,
+        "cycle_start": cycle_start,
+        "cycle_end": cycle_end,
+        "today_points": 0.0,
+        "cycle_points": 0.0,
+    }
+    db_path = Path(paid_db_path) if paid_db_path is not None else (root / "paid_gemini_usage.sqlite3")
+    if not db_path.is_file():
+        return summary
+    try:
+        with closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "daily_calls" not in tables:
+                return summary
+            trow = db.execute(
+                "SELECT COALESCE(SUM(calls), 0) FROM daily_calls WHERE length(day)=10 AND day = ?",
+                (today,),
+            ).fetchone()
+            crow = db.execute(
+                "SELECT COALESCE(SUM(calls), 0) FROM daily_calls "
+                "WHERE length(day)=10 AND day >= ? AND day < ?",
+                (cycle_start, cycle_end),
+            ).fetchone()
+            summary["available"] = True
+            summary["today_points"] = round(float(trow[0] or 0.0), 2) if trow else 0.0
+            summary["cycle_points"] = round(float(crow[0] or 0.0), 2) if crow else 0.0
+    except sqlite3.Error:
+        pass
+    return summary
+
+
+def inspect_autonomy_runtime(runtime_dir: Path | str, paid_db: Path | str | None = None) -> dict:
     root = Path(runtime_dir)
     info = {
         "autonomy_pkg": "missing",
@@ -66,6 +143,7 @@ def inspect_autonomy_runtime(runtime_dir: Path | str) -> dict:
         "social_memories_v3": 0,
         "wal_bytes": 0,
         "telemetry_details": {},
+        "billing_cycle": inspect_paid_billing_cycle(root, paid_db),
         "ok": True,
         "warnings": [],
     }
@@ -116,12 +194,13 @@ def inspect_autonomy_runtime(runtime_dir: Path | str) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime_dir", type=Path, nargs="?", default=Path("/opt/homelab/gmn_bot"))
+    parser.add_argument("--paid-db", type=Path, default=None, help="Optional path to paid_gemini_usage.sqlite3")
     parser.add_argument("--warn-wal-mb", type=float, metavar="N")
     args = parser.parse_args(argv)
     threshold = args.warn_wal_mb
     if threshold is not None and (not math.isfinite(threshold) or threshold < 0):
         parser.error("WAL threshold must be finite and nonnegative")
-    report = inspect_autonomy_runtime(args.runtime_dir)
+    report = inspect_autonomy_runtime(args.runtime_dir, paid_db=args.paid_db)
     if threshold is not None and report["wal_bytes"] > threshold * 1024 ** 2:
         report["warnings"].append("wal_above_threshold")
     print(json.dumps(report, sort_keys=True))

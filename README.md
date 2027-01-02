@@ -101,6 +101,10 @@ uses MiB. Exceeding it adds a warning without changing the exit status.
 recorded dates, or all rows in undated stores. Missing detail columns yield an
 empty object. Only known anonymous codes matching the ASCII label format are
 exported. Review new diagnostic codes before extending the allowlists.
+When `paid_gemini_usage.sqlite3` is present (or passed via `--paid-db`),
+`billing_cycle` reports anonymous Beijing-time paid usage totals for the active
+billing cycle (`billing_day` from `GEMINI_PAID_BILLING_DAY`, defaulting to `13`,
+excluding suffixed keys such as `/vision`).
 
 `health.sh` also checks an active panel, an enabled voice bridge (printing an
 anonymous advisory if recent logs show `[voice]` `login_refresh_failed` or
